@@ -16,7 +16,7 @@ This repository is a base pack: the open method in [METHOD.md](METHOD.md), plus 
 [METHOD.md](METHOD.md) is a step-by-step method you can run with your own tools, with checkable acceptance criteria and what each check does and does not prove.
 
 ## Utensils
-Empty templates and checks for the files the method names. Every check exits 0 on pass and 1 on fail with one reason line.
+Empty templates and checks for the files the method names. Each check prints PASS, FAIL or SKIP and exits 1 only on FAIL. SKIP means the record is still the empty template, so nothing was verified; an empty log while records exist is a FAIL. Dates must be real calendar dates, hashes 64 lowercase hex, and every path must resolve (symlinks followed) to a file inside the repository. Checks read records only: they do not run tests, fetch served copies or prove a record is true. `checks/lib/common.sh` holds the shared functions (not run on its own). Needs `sh`, `awk`, `realpath` and `python3` (JSON checks).
 
 - `openapi/`: one OpenAPI file per major version, named with its version.
 - `lint.log`: lint output per commit.
@@ -27,11 +27,11 @@ Empty templates and checks for the files the method names. Every check exits 0 o
 - `lint-rules/`: the linter rule set, named and versioned.
 - `CHANGELOG.md`: one entry per version (changes, deprecations, check results).
 - `served.sha256`: hash of each published specification, checked at read-back.
-- `checks/check-lint.sh`: fails if lint.log reports an error or failure.
-- `checks/check-breaking.sh`: fails a flagged-change row with a blank change, flag or version action.
-- `checks/check-contract-tests.sh`: fails if examples-run.log reports a failing case, or a contract test names no operation.
-- `checks/check-readback.sh`: fails if a published specification differs from its served hash.
-- `checks/check-deprecation.sh`: fails a specification that deprecates an operation with no sunset date.
+- `checks/check-lint.sh`: each file in `openapi/` needs a PASS row in lint.log (`<UTC time>`, path, sha256, PASS or FAIL) whose hash equals the file's current hash; any FAIL row fails. It does not run a linter.
+- `checks/check-breaking.sh`: a row in breaking.log with a blank change, flag or version action fails. Empty log: SKIP.
+- `checks/check-contract-tests.sh`: each test file in `contract-tests/` needs an `operation: <METHOD> <path>` line; each operation needs a PASS row in examples-run.log (`<UTC time>`, operation, case, PASS or FAIL); any FAIL row fails; an empty log with tests fails. It does not execute the tests.
+- `checks/check-readback.sh`: each line of served.sha256 is `<64 hex>  <path>`; the path must be a file inside the repo whose current hash matches, and every file in `openapi/` must be listed. It compares local files only and does not fetch the served copy.
+- `checks/check-deprecation.sh`: every object with `deprecated: true` in `openapi/` (YAML or JSON) needs an `x-sunset` that is a real date and an `x-replacement`.
 - `.github/workflows/checks.yml`: runs every script in `checks/` on push.
 
 ## The Pauhu Menu

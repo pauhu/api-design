@@ -1,13 +1,33 @@
 #!/usr/bin/env sh
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Pauhu Ltd
-# Proves examples-run.log reports no failing case and each contract test names an operation. Does not prove every operation is covered.
-cd "$(dirname "$0")/.." || exit 1
-[ -f examples-run.log ] || { echo "FAIL: examples-run.log is missing"; exit 1; }
-if grep -E 'FAIL' examples-run.log >/dev/null; then echo "FAIL: examples-run.log has a failing case"; exit 1; fi
+# Checks the recorded evidence, not the tests themselves: every file in contract-tests/ names operations, and examples-run.log has a PASS row for each of them with no FAIL row. It cannot prove the tests ran or cover every operation.
+# Test file line:  operation: <METHOD> <path>        Log line (tab separated): <UTC time>  <operation>  <case>  PASS|FAIL
+. "$(dirname "$0")/lib/common.sh"
 d=contract-tests
-[ -d "$d" ] || { echo "FAIL: $d is missing"; exit 1; }
-find "$d" -type f ! -name .gitkeep | while IFS= read -r f; do
-  grep -qE 'operation' "$f" || { echo "FAIL: $f names no operation"; exit 1; }
-done || exit 1
-echo "PASS: examples-run.log and $d"
+l=examples-run.log
+[ -f "$l" ] || fail "$l is missing"
+[ -d "$d" ] || fail "$d is missing"
+files=$(record_files "$d")
+ln=$(log_lines "$l")
+if [ -z "$files" ]; then
+  [ "$ln" -eq 0 ] || fail "$l has records but $d holds no test"
+  skip "$d holds no test and $l has no records"
+fi
+[ "$ln" -gt 0 ] || fail "$d holds tests but $l is empty"
+ops=$(mktemp) || exit 1
+trap 'rm -f "$ops"' EXIT
+for f in $files; do
+  r=$(resolve_in_repo "$f") || fail "$f is not a file inside the repository"
+  awk '/^#/ { next } /^operation:[ \t]*[^ \t]/ { v = $0; sub(/^operation:[ \t]*/, "", v); sub(/[ \t\r]+$/, "", v); print v; n++ } END { exit !n }' "$r" >> "$ops" || fail "$f names no operation (line: operation: <METHOD> <path>)"
+done
+awk -F'\t' "$AWK_FUNCS"'
+FILENAME == ARGV[1] { want[$0] = 1; next }
+/^#/ || /^[ \t\r]*$/ { next }
+{
+  if (NF != 4 || !ists($1) || !nb($2) || !nb($3) || ($4 != "PASS" && $4 != "FAIL")) { printf "FAIL: %s line %d is not <UTC time> <operation> <case> PASS|FAIL\n", FILENAME, FNR; bad = 1; exit 1 }
+  if ($4 == "FAIL") { printf "FAIL: %s line %d records a failing case\n", FILENAME, FNR; bad = 1; exit 1 }
+  ok[$2] = 1
+}
+END { if (bad) exit 1; for (o in want) if (!(o in ok)) { printf "FAIL: operation %s has no PASS row in %s\n", o, FILENAME; exit 1 } }' "$ops" "$l" || exit 1
+pass "$l (every named operation has a recorded PASS; execution not verified)"
