@@ -29,9 +29,9 @@ Empty templates and checks for the files the method names. Each check prints PAS
 - `served.sha256`: hash of each published specification, checked at read-back.
 - `checks/check-lint.sh`: each file in `openapi/` needs a PASS row in lint.log (`<UTC time>`, path, sha256, PASS or FAIL) whose hash equals the file's current hash; any FAIL row fails. It does not run a linter.
 - `checks/check-breaking.sh`: a row in breaking.log with a blank change, flag or version action fails. Empty log: SKIP.
-- `checks/check-contract-tests.sh`: each test file in `contract-tests/` needs an `operation: <METHOD> <path>` line; each operation needs a PASS row in examples-run.log (`<UTC time>`, operation, case, PASS or FAIL); any FAIL row fails; an empty log with tests fails. It does not execute the tests.
+- `checks/check-contract-tests.sh`: each test file in `contract-tests/` needs an `operation: <METHOD> <path>` line; each operation needs a PASS row in examples-run.log (`<UTC time>`, operation, case, PASS or FAIL, sha256 of the test file naming the operation); a row whose hash matches no current test file is stale and fails; any FAIL row fails; an empty log with tests fails. It does not execute the tests.
 - `checks/check-readback.sh`: each line of served.sha256 is `<64 hex>  <path>`; the path must be a file inside the repo whose current hash matches, and every file in `openapi/` must be listed. It compares local files only and does not fetch the served copy.
-- `checks/check-deprecation.sh`: every object with `deprecated: true` in `openapi/` (YAML or JSON) needs an `x-sunset` that is a real date and an `x-replacement`.
+- `checks/check-deprecation.sh`: every object with `deprecated: true` in `openapi/` needs an `x-sunset` that is a real date and an `x-replacement`. Python 3 parses the file: JSON always; YAML only when PyYAML is installed (`python3 -c 'import yaml'`). Without PyYAML a YAML file FAILS with "unsupported: install PyYAML or provide JSON", never a false PASS.
 - `.github/workflows/checks.yml`: runs every script in `checks/` on push.
 
 ## The Pauhu Menu
